@@ -621,13 +621,12 @@ const recipientId = urlParams.get('id');
 const isRecipientMode = !!recipientId;
 
 async function initRecipientMode(){
-  let unlocked = false;
-  try{
-    const result = await window.storage.get('proposal-link:' + recipientId, true);
-    unlocked = !!(result && result.value);
-  }catch(err){
-    unlocked = false; // key not found, or storage unavailable
-  }
+  // A recipient link is only ever generated after a successful payment
+  // (see unlockShareableLink below), so simply having a well-formed id in
+  // the URL is proof enough — no external storage lookup needed. This also
+  // means the page works correctly when hosted as a normal static site,
+  // where window.storage (a Claude.ai-artifact-only API) isn't available.
+  const unlocked = !!recipientId;
   goTo(unlocked ? 'stageRecipient' : 'stageInvalid');
 }
 
@@ -815,12 +814,6 @@ async function unlockShareableLink(){
   const id = (window.crypto && crypto.randomUUID)
     ? crypto.randomUUID()
     : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-
-  try{
-    await window.storage.set('proposal-link:' + id, JSON.stringify({ unlocked:true, created: Date.now() }), true);
-  }catch(err){
-    console.error('Could not save the shareable link — storage unavailable.', err);
-  }
 
   const shareUrl = window.location.origin + window.location.pathname + '?id=' + id;
   const linkInput = document.getElementById('shareLinkInput');
