@@ -83,11 +83,9 @@
     z-index:2;
   }
   .stage.active{ display:flex; animation:fadeIn .6s ease; }
-  html.recipient-mode #stage0,
-  html.recipient-mode #stage1,
-  html.recipient-mode #stage1b,
-  html.recipient-mode #stage1c,
-  html.recipient-mode #stage1d{ display:none !important; }
+  /* recipient mode still starts on the picked question, balloon, then the
+     final reveal — only the setup form (stage0) and payment (stage3) are
+     ever skipped, and those are controlled purely through goTo() below. */
   .heart-accent{
     font-size:22px;
     display:inline-block;
@@ -549,7 +547,7 @@ for(let i=0;i<16;i++){
 
     <label class="field-label" for="recipientContact">Send it to (optional)</label>
     <input type="text" id="recipientContact" placeholder="their email or phone number" style="width:100%; background:rgba(255,255,255,0.7); border:1px solid var(--line); border-radius:10px; padding:12px 14px; color:var(--cream); font-family:'DM Sans', sans-serif; font-size:14px; margin-bottom:4px;">
-    <div style="font-size:11px; color:rgba(74,30,70,0.45); margin-bottom:8px;">The moment payment goes through, we'll open a pre-filled email or text with their private link — they'll only ever see the final surprise, never the yes/no game or the price.</div>
+    <div style="font-size:11px; color:rgba(74,30,70,0.45); margin-bottom:8px;">The moment payment goes through, we'll open a pre-filled email or text with their private link — they'll get the same question chase and balloon pop you just did, straight through to the reveal. They'll never see the setup form or the price.</div>
 
     <label class="field-label" for="discountInput">Discount code</label>
     <div class="discount-row">
@@ -580,7 +578,7 @@ for(let i=0;i<16;i++){
 
   <div class="share-box" id="shareBox" style="display:none">
     <div class="share-label">💌 your unique link</div>
-    <div class="share-note">Send this link to them — it opens straight to the surprise below, with no yes/no game and no payment step.</div>
+    <div class="share-note">Send this link to them — it plays the same question chase and balloon pop you just did, then reveals the surprise below. No setup form, no payment step, no price.</div>
     <div class="share-row">
       <input type="text" id="shareLinkInput" readonly>
       <button id="copyLinkBtn">Copy Link</button>
@@ -618,26 +616,48 @@ function goTo(id){
    show only the final reveal (or a friendly "not active" message). */
 const urlParams = new URLSearchParams(window.location.search);
 const recipientId = urlParams.get('id');
+const pickedQuestionId = urlParams.get('q');
+const recipientNameParam = urlParams.get('n');
 const isRecipientMode = !!recipientId;
+const validQuestionIds = ['stage1','stage1b','stage1c','stage1d'];
 
-async function initRecipientMode(){
+function initRecipientMode(){
   // A recipient link is only ever generated after a successful payment
   // (see unlockShareableLink below), so simply having a well-formed id in
   // the URL is proof enough — no external storage lookup needed. This also
   // means the page works correctly when hosted as a normal static site,
   // where window.storage (a Claude.ai-artifact-only API) isn't available.
-  const unlocked = !!recipientId;
-  goTo(unlocked ? 'stageRecipient' : 'stageInvalid');
+  if(!recipientId){ goTo('stageInvalid'); return; }
+
+  // fill in the recipient's name wherever the page shows it
+  if(recipientNameParam){
+    document.querySelectorAll('.proposal-name').forEach(el=>{
+      el.textContent = ', ' + recipientNameParam;
+    });
+  }
+
+  // start on whichever question the sender picked (default to the first
+  // if the link is old or the param is missing/invalid), and make sure a
+  // "Yes" there jumps straight to the balloon, skipping the other questions
+  const startId = validQuestionIds.includes(pickedQuestionId) ? pickedQuestionId : 'stage1';
+  const startStage = document.getElementById(startId);
+  if(startStage) startStage.dataset.next = 'stage2';
+  goTo(startId);
 }
 
 if(isRecipientMode){
   document.documentElement.classList.add('recipient-mode');
-  // hide every stage immediately so stage1 never flashes while we check storage
+  // hide every stage immediately so stage0 never flashes before we route
   document.querySelectorAll('.stage').forEach(s=>s.classList.remove('active'));
   initRecipientMode();
 }
 
 /* ---------- STAGE 0: setup form (pick a question, name the recipient) ---------- */
+// captured on Continue, read later by unlockShareableLink() to build the
+// recipient's link so their copy plays the same question + balloon flow
+let chosenQuestionId = 'stage1';
+let chosenRecipientName = '';
+
 (function setupStage0(){
   const startBtn = document.getElementById('startBtn');
   const nameInput = document.getElementById('recipientName');
@@ -676,6 +696,8 @@ if(isRecipientMode){
       return;
     }
     errorEl.textContent = '';
+    chosenQuestionId = picked.value;
+    chosenRecipientName = name;
 
     // fill every question heading's name slot (only the chosen one is ever shown)
     document.querySelectorAll('.proposal-name').forEach(el=>{
@@ -807,7 +829,9 @@ balloonWrap.addEventListener('click', ()=>{
   }, 220);
 });
 
-document.getElementById('toPaymentBtn').addEventListener('click', ()=> goTo('stage3'));
+const toPaymentBtn = document.getElementById('toPaymentBtn');
+if(isRecipientMode) toPaymentBtn.textContent = 'See what happens next';
+toPaymentBtn.addEventListener('click', ()=> goTo(isRecipientMode ? 'stageRecipient' : 'stage3'));
 
 /* ---------- generate the unique recipient link after a successful "Yes" payment ---------- */
 async function unlockShareableLink(){
@@ -815,7 +839,9 @@ async function unlockShareableLink(){
     ? crypto.randomUUID()
     : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 
-  const shareUrl = window.location.origin + window.location.pathname + '?id=' + id;
+  const linkParams = new URLSearchParams({ id: id, q: chosenQuestionId });
+  if(chosenRecipientName) linkParams.set('n', chosenRecipientName);
+  const shareUrl = window.location.origin + window.location.pathname + '?' + linkParams.toString();
   const linkInput = document.getElementById('shareLinkInput');
   const shareBox = document.getElementById('shareBox');
   if(linkInput && shareBox){
@@ -827,7 +853,8 @@ async function unlockShareableLink(){
   // the device's mail/text app, pre-filled and ready to send. A static page
   // can't send it for you with zero taps (that needs a backend + your own
   // consent to message someone on your behalf), but this gets it as close to
-  // instant as possible — the recipient still only ever sees stageRecipient.
+  // instant as possible — the recipient plays the same question + balloon
+  // flow you did, just never the setup form or the payment step.
   const contactInput = document.getElementById('recipientContact');
   const contact = contactInput ? contactInput.value.trim() : '';
   if(contact){
