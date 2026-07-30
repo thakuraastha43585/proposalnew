@@ -83,7 +83,11 @@
     z-index:2;
   }
   .stage.active{ display:flex; animation:fadeIn .6s ease; }
-  html.recipient-mode #stage1{ display:none !important; }
+  html.recipient-mode #stage0,
+  html.recipient-mode #stage1,
+  html.recipient-mode #stage1b,
+  html.recipient-mode #stage1c,
+  html.recipient-mode #stage1d{ display:none !important; }
   .heart-accent{
     font-size:22px;
     display:inline-block;
@@ -140,7 +144,7 @@
     cursor:pointer;
     transition: transform .18s ease, box-shadow .18s ease;
   }
-  #yesBtn{
+  .choice-field [data-yes]{
     background: linear-gradient(135deg, var(--pink), var(--purple));
     color:#fff;
     box-shadow:0 8px 24px rgba(155,93,229,0.35);
@@ -149,9 +153,9 @@
     transform:translate(-50%,-50%) scale(var(--yscale,1));
     transition: transform .8s ease, box-shadow .18s ease;
   }
-  #yesBtn:hover{ transform:translate(-50%,-50%) scale(calc(var(--yscale,1) * 1.06)); box-shadow:0 10px 30px rgba(155,93,229,0.5); }
+  .choice-field [data-yes]:hover{ transform:translate(-50%,-50%) scale(calc(var(--yscale,1) * 1.06)); box-shadow:0 10px 30px rgba(155,93,229,0.5); }
 
-  #noBtn{
+  .choice-field [data-no]{
     background:rgba(255,255,255,0.6);
     color:var(--rose-soft);
     border:1.5px solid var(--line);
@@ -160,7 +164,7 @@
     transform:translate(-50%,-50%);
     transition: left .28s ease, top .28s ease, transform .18s ease, opacity .5s ease;
   }
-  #noBtn:hover{ border-color: var(--purple); }
+  .choice-field [data-no]:hover{ border-color: var(--purple); }
 
   .hint{
     margin-top:26px;
@@ -355,6 +359,46 @@
 
   /* ---- FINAL stage ---- */
   .final-gif-slot{ width:260px; height:260px; }
+
+  /* ---- SETUP / FORM stage ---- */
+  .setup-card{ max-width:420px; }
+  .setup-card input[type="text"]{
+    width:100%;
+    background:rgba(255,255,255,0.7);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px 14px;
+    color:var(--cream);
+    font-family:'DM Sans', sans-serif;
+    font-size:14px;
+  }
+  .setup-card input[type="text"]::placeholder{ color:rgba(74,30,70,0.35); }
+  .question-options{ display:flex; flex-direction:column; gap:10px; margin-top:8px; }
+  .question-option{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:rgba(255,255,255,0.55);
+    border:1.5px solid var(--line);
+    border-radius:12px;
+    padding:12px 14px;
+    cursor:pointer;
+    transition: border-color .18s ease, background .18s ease;
+  }
+  .question-option:hover{ border-color: var(--purple); }
+  .question-option input{ accent-color: var(--pink-deep); width:16px; height:16px; flex:none; }
+  .question-option span{ font-size:14px; color:var(--cream); }
+  .question-option.selected{
+    border-color: var(--pink-deep);
+    background: rgba(255,93,162,0.08);
+  }
+  #startBtn{ width:100%; margin-top:24px; }
+  .setup-error{
+    color:var(--pink-deep);
+    font-size:12px;
+    margin-top:10px;
+    min-height:14px;
+  }
 </style>
 </head>
 <body>
@@ -389,17 +433,79 @@ for(let i=0;i<16;i++){
 }
 </script>
 
+<!-- STAGE 0: setup — pick a question, name the recipient -->
+<section class="stage active" id="stage0">
+  <div class="eyebrow">Before we begin</div>
+  <h1 style="font-size:clamp(28px,5vw,44px)">Set up your surprise</h1>
+  <p class="sub">Pick the question you want to ask, and who it's for. Everything after this plays out exactly the same.</p>
+
+  <div class="card setup-card">
+    <label class="field-label" for="recipientName">Their name</label>
+    <input type="text" id="recipientName" placeholder="e.g. Riya" maxlength="40">
+
+    <label class="field-label" style="margin-top:20px;">Pick a question</label>
+    <div class="question-options" id="questionChoices">
+      <label class="question-option"><input type="radio" name="questionPick" value="stage1" checked><span>Will you be mine?</span></label>
+      <label class="question-option"><input type="radio" name="questionPick" value="stage1b"><span>Are you still my best friend?</span></label>
+      <label class="question-option"><input type="radio" name="questionPick" value="stage1c"><span>Will you be my bestie?</span></label>
+      <label class="question-option"><input type="radio" name="questionPick" value="stage1d"><span>Will you be my friend forever?</span></label>
+    </div>
+
+    <button class="btn" id="startBtn">Continue</button>
+    <div class="setup-error" id="setupError"></div>
+  </div>
+</section>
+
 <!-- STAGE 1: Yes / No -->
-<section class="stage active" id="stage1">
+<section class="stage" id="stage1" data-next="stage1b">
   <div class="eyebrow">A small question</div>
-  <h1><span class="heart-accent">💗</span>Will you be mine?<span class="heart-accent">💗</span></h1>
+  <h1><span class="heart-accent">💗</span>Will you be mine<span class="proposal-name"></span>?<span class="heart-accent">💗</span></h1>
   <p class="sub">There's only one honest answer here — the other one's a little shy and won't sit still long enough to be picked.</p>
 
-  <div class="choice-field" id="choiceField">
-    <button class="btn" id="noBtn">No</button>
-    <button class="btn" id="yesBtn">Yes</button>
+  <div class="choice-field" data-field>
+    <button class="btn" data-no>No</button>
+    <button class="btn" data-yes>Yes</button>
   </div>
-  <div class="hint" id="noHint">psst — try clicking "No"</div>
+  <div class="hint" data-hint>psst — try clicking "No"</div>
+</section>
+
+<!-- STAGE 1b: still my best friend? -->
+<section class="stage" id="stage1b" data-next="stage1c">
+  <div class="eyebrow">Just checking</div>
+  <h1><span class="heart-accent">💗</span>Are you still my best friend<span class="proposal-name"></span>?<span class="heart-accent">💗</span></h1>
+  <p class="sub">There's only one honest answer here — the other one's a little shy and won't sit still long enough to be picked.</p>
+
+  <div class="choice-field" data-field>
+    <button class="btn" data-no>No</button>
+    <button class="btn" data-yes>Yes</button>
+  </div>
+  <div class="hint" data-hint>psst — try clicking "No"</div>
+</section>
+
+<!-- STAGE 1c: will you be my bestie? -->
+<section class="stage" id="stage1c" data-next="stage1d">
+  <div class="eyebrow">One more thing</div>
+  <h1><span class="heart-accent">💕</span>Will you be my bestie<span class="proposal-name"></span>?<span class="heart-accent">💕</span></h1>
+  <p class="sub">There's only one honest answer here — the other one's a little shy and won't sit still long enough to be picked.</p>
+
+  <div class="choice-field" data-field>
+    <button class="btn" data-no>No</button>
+    <button class="btn" data-yes>Yes</button>
+  </div>
+  <div class="hint" data-hint>psst — try clicking "No"</div>
+</section>
+
+<!-- STAGE 1d: friends forever? -->
+<section class="stage" id="stage1d" data-next="stage2">
+  <div class="eyebrow">Last one, promise</div>
+  <h1><span class="heart-accent">💖</span>Will you be my friend forever<span class="proposal-name"></span>?<span class="heart-accent">💖</span></h1>
+  <p class="sub">There's only one honest answer here — the other one's a little shy and won't sit still long enough to be picked.</p>
+
+  <div class="choice-field" data-field>
+    <button class="btn" data-no>No</button>
+    <button class="btn" data-yes>Yes</button>
+  </div>
+  <div class="hint" data-hint>psst — try clicking "No"</div>
 </section>
 
 <!-- STAGE 2: Balloon -->
@@ -532,66 +638,129 @@ if(isRecipientMode){
   initRecipientMode();
 }
 
-/* ---------- STAGE 1: dodging No / growing Yes ---------- */
-const field = document.getElementById('choiceField');
-const noBtn = document.getElementById('noBtn');
-const yesBtn = document.getElementById('yesBtn');
+/* ---------- STAGE 0: setup form (pick a question, name the recipient) ---------- */
+(function setupStage0(){
+  const startBtn = document.getElementById('startBtn');
+  const nameInput = document.getElementById('recipientName');
+  const errorEl = document.getElementById('setupError');
+  const options = document.querySelectorAll('.question-option');
 
-function dodge(){
-  const w = field.clientWidth, h = field.clientHeight;
-  const bw = noBtn.offsetWidth, bh = noBtn.offsetHeight;
-  const pad = 10;
-  const maxX = Math.max(pad, w - bw - pad);
-  const maxY = Math.max(pad, h - bh - pad);
-  const x = pad + Math.random()*(maxX-pad);
-  const y = pad + Math.random()*(maxY-pad);
-  noBtn.style.left = (x + bw/2) + 'px';
-  noBtn.style.top = (y + bh/2) + 'px';
-}
+  function refreshSelectedStyle(){
+    options.forEach(opt=>{
+      const radio = opt.querySelector('input[type="radio"]');
+      opt.classList.toggle('selected', radio.checked);
+    });
+  }
+  options.forEach(opt=>{
+    opt.addEventListener('click', ()=>{
+      opt.querySelector('input[type="radio"]').checked = true;
+      refreshSelectedStyle();
+    });
+  });
+  refreshSelectedStyle();
 
-// taunt copy — cycles every time "No" is actually pressed/tapped
-const noHint = document.getElementById('noHint');
+  if(!startBtn) return;
+  startBtn.addEventListener('click', ()=>{
+    // recipient mode never reaches this stage, but guard anyway
+    if(isRecipientMode) return;
+
+    const name = nameInput.value.trim();
+    const picked = document.querySelector('input[name="questionPick"]:checked');
+
+    if(!name){
+      errorEl.textContent = 'Please tell us who this is for.';
+      nameInput.focus();
+      return;
+    }
+    if(!picked){
+      errorEl.textContent = 'Please pick a question.';
+      return;
+    }
+    errorEl.textContent = '';
+
+    // fill every question heading's name slot (only the chosen one is ever shown)
+    document.querySelectorAll('.proposal-name').forEach(el=>{
+      el.textContent = ', ' + name;
+    });
+
+    // whichever single question was picked jumps straight to the balloon stage next,
+    // skipping the other three question stages entirely
+    const chosenStage = document.getElementById(picked.value);
+    if(chosenStage) chosenStage.dataset.next = 'stage2';
+
+    goTo(picked.value);
+  });
+})();
+
+/* ---------- STAGE 1 family: dodging No / growing Yes ---------- */
+// taunt copy — cycles every time "No" is actually pressed/tapped, said to
+// gently insist the person picks "Yes" on any of the friendship questions
 const taunts = [
-  'you\'re kidding, right? 😏',
-  'nice try — say yes.',
-  'that button\'s just for decoration.',
-  'come on, you know the answer.',
-  'not an option today, sorry 💗',
+  'you\'re kidding me, right? 😏 you gotta choose yes.',
+  'nice try — you gotta choose yes.',
+  'that button\'s just for decoration. yes is the answer.',
+  'come on, you know the answer — it\'s yes.',
+  'not an option today, sorry 💗 pick yes.',
   'yes is right there, waiting for you.',
   'aw, so close! try "yes" instead.',
   'the universe wants you to click yes.'
 ];
-let lastTaunt = -1;
-function showTaunt(){
-  let idx;
-  do { idx = Math.floor(Math.random()*taunts.length); } while(idx===lastTaunt && taunts.length>1);
-  lastTaunt = idx;
-  if(noHint) noHint.textContent = taunts[idx];
-}
 
-// No runs the instant the pointer gets close, and also on any attempted click
-['mouseenter','mousemove','touchstart','click','focus'].forEach(evt=>{
-  noBtn.addEventListener(evt, (e)=>{
-    e.preventDefault();
-    dodge();
-    growYes();
-    if(evt==='click' || evt==='touchstart'){ showTaunt(); }
+function setupQuestionStage(stageEl){
+  const field = stageEl.querySelector('[data-field]');
+  const noBtn = stageEl.querySelector('[data-no]');
+  const yesBtn = stageEl.querySelector('[data-yes]');
+  const hint = stageEl.querySelector('[data-hint]');
+  if(!field || !noBtn || !yesBtn) return;
+
+  let lastTaunt = -1;
+  function showTaunt(){
+    let idx;
+    do { idx = Math.floor(Math.random()*taunts.length); } while(idx===lastTaunt && taunts.length>1);
+    lastTaunt = idx;
+    if(hint) hint.textContent = taunts[idx];
+  }
+
+  function dodge(){
+    // only bother dodging while this question is actually on screen
+    if(!stageEl.classList.contains('active')) return;
+    const w = field.clientWidth, h = field.clientHeight;
+    const bw = noBtn.offsetWidth, bh = noBtn.offsetHeight;
+    const pad = 10;
+    const maxX = Math.max(pad, w - bw - pad);
+    const maxY = Math.max(pad, h - bh - pad);
+    const x = pad + Math.random()*(maxX-pad);
+    const y = pad + Math.random()*(maxY-pad);
+    noBtn.style.left = (x + bw/2) + 'px';
+    noBtn.style.top = (y + bh/2) + 'px';
+  }
+
+  let growth = 0;
+  const maxGrowth = 40;
+  function growYes(){
+    growth = Math.min(growth+1, maxGrowth);
+    const yScale = 1 + growth*0.018;   // grows slowly and steadily, up to ~1.72x after 40 tries
+    yesBtn.style.setProperty('--yscale', yScale);
+  }
+
+  // No runs the instant the pointer gets close, and also on any attempted click
+  ['mouseenter','mousemove','touchstart','click','focus'].forEach(evt=>{
+    noBtn.addEventListener(evt, (e)=>{
+      e.preventDefault();
+      dodge();
+      growYes();
+      if(evt==='click' || evt==='touchstart'){ showTaunt(); }
+    });
   });
-});
-noBtn.addEventListener('click', e=>e.preventDefault());
+  noBtn.addEventListener('click', e=>e.preventDefault());
 
-// periodic shy jitter even if untouched
-setInterval(dodge, 1800);
+  // periodic shy jitter even if untouched (no-ops unless this stage is active)
+  setInterval(dodge, 1800);
 
-let growth = 0;
-const maxGrowth = 40;
-function growYes(){
-  growth = Math.min(growth+1, maxGrowth);
-  const yScale = 1 + growth*0.018;   // grows slowly and steadily, up to ~1.72x after 40 tries
-  yesBtn.style.setProperty('--yscale', yScale);
+  yesBtn.addEventListener('click', ()=>{ goTo(stageEl.dataset.next); });
 }
 
-yesBtn.addEventListener('click', ()=>{ goTo('stage2'); });
+document.querySelectorAll('.stage[data-next]').forEach(setupQuestionStage);
 
 /* ---------- STAGE 2: balloon pop ---------- */
 const balloonWrap = document.getElementById('balloonWrap');
